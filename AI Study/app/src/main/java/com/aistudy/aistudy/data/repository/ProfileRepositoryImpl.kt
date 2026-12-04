@@ -28,8 +28,8 @@ class ProfileRepositoryImpl(
 
         val defaults = ProfileDefaults.forNewUser(userId)
         return runCatching {
-            profileDao.insert(defaults)
-            defaults
+            val rowId = profileDao.insert(defaults)
+            defaults.copy(id = rowId)
         }.getOrElse {
             //insert that bai o day nghia la co rac thu tu giua hai coroutine
             profileDao.findByUser(userId) ?: throw it

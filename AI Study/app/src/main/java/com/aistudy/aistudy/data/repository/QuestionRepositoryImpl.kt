@@ -13,6 +13,7 @@ import com.aistudy.aistudy.domain.model.enums.NotificationType
 import com.aistudy.aistudy.domain.model.enums.Subject
 import com.aistudy.aistudy.domain.model.enums.XpReason
 import com.aistudy.aistudy.domain.rules.BadgeCatalog
+import com.aistudy.aistudy.domain.rules.AbuseFilter
 import com.aistudy.aistudy.domain.rules.QuestionSimilarity
 import com.aistudy.aistudy.domain.rules.SubjectDetector
 import java.time.LocalDate
@@ -105,7 +106,8 @@ class QuestionRepositoryImpl(
         // UI gop cau trung theo questionHash. Xoa id dai dien la chua du —
         // phai xoa het cac ban ghi cung hash cua user nay, neu khong cau hoi
         // se xuat hien lai ngay sau khi observer phat lai.
-        val hashes = ids.mapNotNull { questionAnswerDao.findById(it) }
+        val rows = ids.mapNotNull { questionAnswerDao.findById(it) }
+        val hashes = rows
             .filter { it.questionText.isNotBlank() }
             .map { it.questionHash }
             .distinct()
@@ -113,6 +115,8 @@ class QuestionRepositoryImpl(
         if (hashes.isNotEmpty()) {
             questionAnswerDao.deleteByHashes(userId, hashes)
         }
+        // Anh bai tap la du lieu nhay cam: khong de file mo coi sau khi row bi xoa.
+        rows.mapNotNull { it.questionImagePath }.distinct().forEach(imageStore::delete)
     }
 
     private suspend fun askInternal(
@@ -125,6 +129,9 @@ class QuestionRepositoryImpl(
         val trimmed = text.trim()
         if (!QuestionSimilarity.isValidQuestionText(trimmed) && imagePath == null) {
             throw IllegalArgumentException("Cau hoi qua ngan hoac qua dai")
+        }
+        if (AbuseFilter.isBlocked(trimmed)) {
+            throw IllegalArgumentException("Noi dung khong hop le")
         }
 
         val profile = profileRepository.ensureDefaultProfile(userId)

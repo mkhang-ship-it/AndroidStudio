@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +44,7 @@ import com.aistudy.aistudy.data.repository.AuthRepository
 import com.aistudy.aistudy.data.repository.ProfileRepository
 import com.aistudy.aistudy.domain.model.enums.EducationLevel
 import com.aistudy.aistudy.domain.model.enums.ExplanationStyle
+import com.aistudy.aistudy.domain.model.enums.Subject
 import com.aistudy.aistudy.ui.common.DuoButton
 import com.aistudy.aistudy.ui.common.ErrorBanner
 import com.aistudy.aistudy.ui.common.MascotMood
@@ -60,6 +62,7 @@ import kotlinx.coroutines.launch
 data class OnboardingUiState(
     val currentStep: Int = 1,
     val selectedLevel: EducationLevel = EducationLevel.HIGH,
+    val selectedSubjects: Set<Subject> = emptySet(),
     val selectedStyle: ExplanationStyle = ExplanationStyle.STEP_BY_STEP,
     val isLoading: Boolean = false,
     val errorMessageRes: Int? = null
@@ -86,6 +89,7 @@ class OnboardingViewModel(
                 _state.update { s ->
                     s.copy(
                         selectedLevel = profile.educationLevel,
+                        selectedSubjects = profile.subjectCodes,
                         selectedStyle = profile.preferredStyle
                     )
                 }
@@ -101,11 +105,22 @@ class OnboardingViewModel(
         _state.update { it.copy(selectedStyle = style) }
     }
 
+    fun toggleSubject(subject: Subject) {
+        _state.update { s ->
+            val next = if (subject in s.selectedSubjects) s.selectedSubjects - subject else s.selectedSubjects + subject
+            s.copy(selectedSubjects = next, errorMessageRes = null)
+        }
+    }
+
     fun nextStep(onFinish: () -> Unit) {
         val s = _state.value
         when (s.currentStep) {
             1 -> {
-                _state.update { it.copy(currentStep = 2) }
+                if (s.selectedSubjects.isEmpty()) {
+                    _state.update { it.copy(errorMessageRes = R.string.onboarding_subjects_error) }
+                    return
+                }
+                _state.update { it.copy(currentStep = 2, errorMessageRes = null) }
             }
             2 -> {
                 submitOnboarding(onFinish)
@@ -129,7 +144,7 @@ class OnboardingViewModel(
                 profileRepository.completeOnboarding(
                     userId = userId,
                     level = s.selectedLevel,
-                    subjects = emptySet(),
+                    subjects = s.selectedSubjects,
                     style = s.selectedStyle
                 )
             }.onSuccess {
@@ -210,7 +225,9 @@ fun OnboardingScreen(
                 when (state.currentStep) {
                     1 -> LevelStepContent(
                         selected = state.selectedLevel,
-                        onSelect = vm::selectLevel
+                        selectedSubjects = state.selectedSubjects,
+                        onSelect = vm::selectLevel,
+                        onToggleSubject = vm::toggleSubject
                     )
                     2 -> StyleStepContent(
                         selected = state.selectedStyle,
@@ -260,7 +277,9 @@ fun OnboardingScreen(
 @Composable
 private fun LevelStepContent(
     selected: EducationLevel,
-    onSelect: (EducationLevel) -> Unit
+    selectedSubjects: Set<Subject>,
+    onSelect: (EducationLevel) -> Unit,
+    onToggleSubject: (Subject) -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -319,6 +338,53 @@ private fun LevelStepContent(
                     text = level.label(),
                     style = MaterialTheme.typography.bodyLarge,
                     color = if (selected == level) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = Spacing.md)
+                )
+            }
+        }
+    }
+
+    Spacer(modifier = Modifier.height(Spacing.xl))
+
+    Text(
+        text = stringResource(R.string.onboarding_title_subjects),
+        style = MaterialTheme.typography.headlineSmall
+    )
+    Spacer(modifier = Modifier.height(Spacing.sm))
+    Text(
+        text = stringResource(R.string.onboarding_subtitle_subjects),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    RuledDivider()
+    Spacer(modifier = Modifier.height(Spacing.xs))
+
+    Subject.values().forEach { subject ->
+        val checked = subject in selectedSubjects
+        Card(
+            shape = MaterialTheme.shapes.medium,
+            colors = CardDefaults.cardColors(
+                containerColor = if (checked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = Spacing.xs)
+                .clickable { onToggleSubject(subject) }
+        ) {
+            Row(
+                modifier = Modifier
+                    .padding(Spacing.lg)
+                    .fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = checked,
+                    onCheckedChange = { onToggleSubject(subject) }
+                )
+                Text(
+                    text = subject.label(),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (checked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = Spacing.md)
                 )
             }

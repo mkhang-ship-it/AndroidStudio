@@ -9,6 +9,7 @@ import com.aistudy.aistudy.data.repository.ProfileRepository
 import com.aistudy.aistudy.data.repository.ProgressRepository
 import com.aistudy.aistudy.data.repository.QuestionRepository
 import com.aistudy.aistudy.data.repository.QuizRepository
+import com.aistudy.aistudy.data.security.ImageStore
 import com.aistudy.aistudy.domain.ai.AiClient
 import com.aistudy.aistudy.platform.ServiceLocator
 
@@ -26,7 +27,8 @@ data class AppDependencies(
     val progressRepository: ProgressRepository,
     val gamificationRepository: GamificationRepository,
     val notificationRepository: NotificationRepository,
-    val aiClient: AiClient
+    val aiClient: AiClient,
+    val imageStore: ImageStore
 ) {
     companion object {
         fun fromServiceLocator(): AppDependencies {
@@ -39,7 +41,8 @@ data class AppDependencies(
                 progressRepository = ServiceLocator.progressRepository,
                 gamificationRepository = ServiceLocator.gamificationRepository,
                 notificationRepository = ServiceLocator.notificationRepository,
-                aiClient = ServiceLocator.aiClient
+                aiClient = ServiceLocator.aiClient,
+                imageStore = ServiceLocator.imageStore
             )
         }
     }
