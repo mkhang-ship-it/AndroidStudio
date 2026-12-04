@@ -50,7 +50,9 @@ jobs:
       # Không có local.properties trên CI → BuildConfig.GEMINI_API_KEY = "",
       # app/Unit test chạy với FakeAiClient. KHÔNG đặt key thật trong CI.
       - name: Run unit tests
-        run: ./gradlew test --stacktrace
+        run: |
+          chmod +x gradlew
+          ./gradlew test --stacktrace
 
       - name: Upload test reports
         if: always()
